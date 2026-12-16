@@ -79,6 +79,8 @@ export async function unlock(env, how) { const v = await V.openVault(env, how); 
 export async function checkPin(pin) { await V.openVault({ pin: vault.pin }, { pin }); }
 export async function changePin(state, pin) { vault = await V.withPin(vault, pin); await save(state); }
 export async function changeCode(state, code) { vault = await V.withCode(vault, code); await save(state); }
+export async function setBio(state, bio, secret) { vault = await V.withBio(vault, bio, secret); await save(state); }
+export const hasBio = () => !!vault?.bio;
 export function forgetKey() { vault = null; }
 export const pinLength = (env) => env.pin.len;
 

@@ -212,7 +212,7 @@ button.line:active { opacity: .6; }
 
 /* ── codul de acces ── */
 [hidden] { display: none !important; } .veil #app, .veil #sheets { visibility: hidden; }
-#lock { position: fixed; inset: 0; overflow-y: auto; background: var(--bg); } .lockbody { max-width: 360px; min-height: 100%; margin: 0 auto; padding: calc(24px + var(--safe-t)) 24px calc(24px + var(--safe-b)); display: flex; flex-direction: column; justify-content: center; text-align: center; } .lockbody h1 { margin-bottom: 6px; } .lockbody .keys button { height: 64px; font-size: 28px; } .lockbody .link { margin: 18px auto 0; min-height: 44px; }
+#lock { position: fixed; inset: 0; overflow-y: auto; background: var(--bg); } .lockbody { max-width: 360px; min-height: 100%; margin: 0 auto; padding: calc(24px + var(--safe-t)) 24px calc(24px + var(--safe-b)); display: flex; flex-direction: column; justify-content: center; text-align: center; } .lockbody h1 { margin-bottom: 6px; } .lockbody .keys button { height: 64px; font-size: 28px; } .lockbody > .btn { margin-top: 18px; min-height: 56px; } .lockbody .link { margin: 18px auto 0; min-height: 44px; }
 .pins { display: flex; justify-content: center; gap: 14px; margin: 24px 0 8px; } .pins i { width: 16px; height: 16px; border-radius: 8px; box-shadow: inset 0 0 0 2px var(--half); } .pins i.extra:not(.on) { opacity: .4; } .pins i.on { background: var(--accent); box-shadow: none; }
 .pinmsg { min-height: 24px; text-align: center; font-weight: 600; font-size: 15px; margin-bottom: 12px; }
 .bigcode { font-size: min(29px, 7.2vw); font-weight: 600; text-align: center; letter-spacing: .02em; background: var(--card); border-radius: 18px; padding: 16px 4px; margin: 14px 0 10px; user-select: text; -webkit-user-select: text; }

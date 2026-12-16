@@ -1,9 +1,9 @@
 // Ține aplicația disponibilă fără internet. Nu atinge datele: acestea sunt în IndexedDB, separat.
 // La fiecare actualizare a fișierelor se schimbă doar VERSION.
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const PREFIX = 'incasari-medic-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'index.html', 'theme.js', 'style.css', 'app.js', 'calc.js', 'store.js', 'vault.js', 'files.js', 'font.woff2', 'pdf-regular.ttf', 'pdf-bold.ttf', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
+const FILES = ['./', 'index.html', 'theme.js', 'style.css', 'app.js', 'calc.js', 'store.js', 'vault.js', 'faceid.js', 'files.js', 'font.woff2', 'pdf-regular.ttf', 'pdf-bold.ttf', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
 async function fill(onlyMissing) {
   const cache = await caches.open(CACHE);

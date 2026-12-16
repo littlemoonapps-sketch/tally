@@ -19,6 +19,7 @@ Dacă modifici singur un fișier, schimbă și `VERSION` din `sw.js`, altfel tel
 - `calc.js`: calculele (sume în bani, procente în timp, rotunjire, facturi)
 - `store.js`: salvarea pe telefon și copiile de siguranță
 - `vault.js`: criptarea datelor cu codul de acces
+- `faceid.js`: deschiderea cu Face ID sau amprentă
 - `files.js`: rapoartele PDF și Excel
 - `app.js`, `style.css`, `index.html`, `theme.js`: ecranele
 - `sw.js`, `manifest.webmanifest`: instalarea și funcționarea offline

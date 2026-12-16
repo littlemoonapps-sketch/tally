@@ -42,10 +42,21 @@ export const withCode = async (v, code) => ({ ...v, rec: await wrap(v.key, clean
 
 export async function seal(v, text, rev, { forBackup = false } = {}) {
   // Copia de siguranță nu conține închiderea cu codul scurt: se deschide doar cu codul de recuperare
-  return { vault: 1, rev, ...(forBackup ? {} : { pin: v.pin }), rec: v.rec, ...(await enc(v.key, te.encode(text))) };
+  return { vault: 1, rev, ...(forBackup ? {} : { pin: v.pin, ...(v.bio ? { bio: v.bio } : {}) }), rec: v.rec, ...(await enc(v.key, te.encode(text))) };
 }
 export const unseal = async (v, env) => td.decode(await dec(v.key, env));
-export async function openVault(env, { pin, code }) {
-  const key = await (code !== undefined ? unwrap(env.rec, cleanCode(code)) : unwrap(env.pin, pin));
-  return { key, pin: env.pin, rec: env.rec };
+async function bioKey(secret) {
+  const k = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: te.encode('incasari-medic face') }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+export async function withBio(v, bio, secret) {
+  if (!bio) { const { bio: _, ...rest } = v; return rest; }
+  const raw = new Uint8Array(await crypto.subtle.exportKey('raw', v.key));
+  return { ...v, bio: { id: bio.id, salt: bio.salt, ...(await enc(await bioKey(secret), raw)) } };
+}
+async function openBio(box, secret) { let raw; try { raw = await dec(await bioKey(secret), box); } catch { throw new Error('wrong'); } return toKey(raw); }
+
+export async function openVault(env, { pin, code, face }) {
+  const key = await (face !== undefined ? openBio(env.bio, face) : code !== undefined ? unwrap(env.rec, cleanCode(code)) : unwrap(env.pin, pin));
+  return { key, pin: env.pin, rec: env.rec, ...(env.bio ? { bio: env.bio } : {}) };
 }

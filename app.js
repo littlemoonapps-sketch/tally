@@ -1,9 +1,10 @@
 import * as C from './calc.js';
 import * as St from './store.js';
+import * as Face from './faceid.js';
 import { cleanCode, newRecoveryCode } from './vault.js';
 
 const APP = 'Tally';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const { fmtLei, fmtBp, fmtDate, fmtMonth, cap } = C;
 
 /* ───────── stare ───────── */
@@ -240,7 +241,7 @@ function viewSettings() {
     <section><h3><span>Conturi</span>${S.accounts.length > 1 ? `<button type="button" class="link" data-act="reorder">${ui.reorder ? 'Gata' : 'Schimbă ordinea'}</button>` : ''}</h3>${acc ? `<ul class="lines">${acc}</ul>` : ''}${ui.reorder ? '' : btn('account-new', `${I.plus}Adaugă un cont`, 'wide')}</section>
     <section><h3>Copie de siguranță</h3><p class="quiet">Datele sunt doar pe acest telefon. ${s.lastBackup ? `Ultima copie: ${fmtDate(s.lastBackup)}.` : 'Nu ai făcut încă nicio copie.'} O dată pe lună îți amintesc eu.${St.hasVault() ? ' Copia e criptată și se deschide cu codul de recuperare.' : S.payments.some((p) => p.patient) ? ' Copia conține și numele pacienților, deci păstreaz-o într-un loc sigur.' : ''}</p><div class="stack">${btn('backup', 'Salvează o copie', 'solid wide')}${btn('restore', 'Pune datele dintr-o copie', 'wide')}</div></section>
     <section><h3>Cod de acces</h3>${St.hasVault()
-    ? `<p class="quiet">Datele sunt criptate. Aplicația se blochează după ${IDLE} minute în care nu o folosești.</p><div class="stack">${btn('lock-now', `${I.lock}Blochează acum`, 'solid wide')}${btn('pin-change', 'Schimbă codul', 'wide')}${btn('code-new', 'Cod de recuperare nou', 'wide')}${btn('pin-off', 'Oprește codul', 'wide')}</div>`
+    ? `<p class="quiet">Datele sunt criptate. Aplicația se blochează după ${IDLE} minute în care nu o folosești.</p><div class="stack">${btn('lock-now', `${I.lock}Blochează acum`, 'solid wide')}${St.hasBio() ? btn('face-off', `Oprește ${FACE}`, 'wide') : ui.face ? btn('face-on', `Deschide cu ${FACE}`, 'wide') : ''}${btn('pin-change', 'Schimbă codul', 'wide')}${btn('code-new', 'Cod de recuperare nou', 'wide')}${btn('pin-off', 'Oprește codul', 'wide')}</div>`
     : `<p class="quiet">Aplicația cere un cod la deschidere, iar datele și copiile de siguranță sunt criptate.</p>${btn('pin-on', `${I.lock}Pune un cod de acces`, 'wide')}`}</section>
     <section><h3>Aspect</h3><div class="seg" role="radiogroup" aria-label="Aspect">${[['auto', 'Ca telefonul'], ['light', 'Luminos'], ['dark', 'Întunecat']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${s.theme === v}" data-act="theme" data-v="${v}">${l}</button>`).join('')}</div></section>
     ${C.hasDemo(S) ? `<section><h3>Date demo</h3>${btn('demo-clear', 'Șterge datele demo', 'wide')}</section>` : !S.accounts.length ? `<section><h3>Date demo</h3>${btn('demo-load', 'Arată aplicația cu date demo', 'wide')}</section>` : ''}
@@ -396,6 +397,9 @@ const SHEETS = {
 
   pin: (d) => `${sheetHead(d.title)}<p class="lead">${esc(d.hint)}</p>${pinPad(d)}<div class="actions">${btn('pin-next', d.yes || 'Continuă', 'solid wide', d.value.length >= 4 && !d.busy ? '' : 'disabled')}</div>`,
 
+  face: (d) => `${sheetHead(`Deschide cu ${FACE}`)}<p class="lead">${d.bio ? `Passkey-ul e creat. Mai confirmă o dată, ca să verificăm că deschide datele.` : `Telefonul îți va propune să salvezi un passkey pentru ${APP}. Acceptă-l. Aplicația nu vede ${isIOS ? 'fața' : 'fața sau amprenta'} ta, iar codul rămâne ca rezervă.`}</p><p class="error" role="alert">${esc(d.error || '')}</p>
+      <div class="actions">${btn('face-go', d.busy ? 'Se așteaptă telefonul…' : d.bio ? 'Verifică' : 'Continuă', 'solid wide', d.busy ? 'disabled' : '')}</div>`,
+
   recovery: (d) => `${sheetHead('Codul de recuperare')}<p class="lead">Cu el intri dacă uiți codul de acces și deschizi copiile de siguranță. Îl vezi doar acum.</p><p class="bigcode num">${d.code}</p>${btn('code-copy', `${I.copy}Copiază`, 'wide')}<p class="preview left"><b>Scrie-l pe hârtie sau pune-l în managerul de parole.</b> Dacă pierzi și codul de acces, și acest cod, datele nu mai pot fi deschise de nimeni.</p>${d.old ? '<p class="preview left">Copiile de siguranță făcute până acum se deschid în continuare cu codul vechi.</p>' : ''}
       <label class="field"><span>Ca să fim siguri, scrie ultimele 4 semne</span><input type="text" id="f-last" maxlength="4" value="${esc(d.last || '')}" data-input="field" data-k="last" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p class="error" role="alert">${esc(d.error || '')}</p>
       <div class="actions">${btn('code-ok', d.busy ? 'Se criptează…' : 'L-am păstrat', 'solid wide', d.busy ? 'disabled' : '')}</div>`,
@@ -531,6 +535,8 @@ function updatePay() {
 /* ───────── codul de acces ───────── */
 
 const IDLE = 2; // minute
+const FACE = isIOS ? 'Face ID' : 'amprentă sau față';
+const faceError = (e) => (e.message === 'no-prf' ? `Versiunea telefonului nu permite încă asta. Pe iPhone e nevoie de iOS 18.4 sau mai nou.` : e.name === 'NotAllowedError' ? 'Confirmarea a fost anulată sau a expirat.' : 'Nu a mers. Folosește codul.');
 let lockEnv = null; let lockUi = null; let lastUse = Date.now();
 const pinPad = (d) => `<div class="pins" role="img" aria-label="${plural(d.value.length, 'cifră introdusă', 'cifre introduse')}">${Array.from({ length: d.len || 6 }, (_, i) => `<i class="${i < d.value.length ? 'on' : ''} ${!d.len && i > 3 ? 'extra' : ''}"></i>`).join('')}</div><p class="pinmsg" role="alert">${esc(d.busy ? 'Se verifică…' : d.error || '')}</p>
   <div class="keys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0'].map((k) => (k ? `<button type="button" data-act="pin-key" data-k="${k}">${k}</button>` : '<span></span>')).join('')}<button type="button" data-act="pin-key" data-k="back" aria-label="Șterge ultima cifră">${I.back}</button></div>`;
@@ -538,7 +544,7 @@ const waitText = (s) => `Prea multe încercări. Așteaptă ${s >= 60 ? plural(M
 
 function drawLock() {
   const el = $('#lock'); el.hidden = !lockUi; $('#app').hidden = !!lockUi; if (!lockUi) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="lockbody"><h1>${APP}</h1><p class="quiet">Scrie codul de acces</p>${pinPad(lockUi)}<button type="button" class="link" data-act="pin-forgot">Am uitat codul</button></div>`;
+  el.innerHTML = `<div class="lockbody"><h1>${APP}</h1><p class="quiet">Scrie codul de acces</p>${pinPad(lockUi)}${lockEnv.bio ? btn('face-unlock', `Deschide cu ${FACE}`, 'solid wide', lockUi.busy ? 'disabled' : '') : ''}<button type="button" class="link" data-act="pin-forgot">Am uitat codul</button></div>`;
 }
 function showLock(env) {
   lockEnv = env; S = null; St.forgetKey(); shown.clear(); hideToast();
@@ -696,6 +702,20 @@ const ACT = {
     const state = await St.unlock(lockEnv, { code });
     askNewPin('Alege un cod nou', async (pin) => { sheet.data.busy = true; drawSheet(); await St.changePin(state, pin); closeSheet(); enter(state); toast('Cod schimbat. Codul de recuperare rămâne același.'); });
   } }),
+  'face-on': () => askCurrentPin(`Deschide cu ${FACE}`, () => openSheet('face', { bio: null })),
+  'face-go': async () => {
+    const d = sheet.data; d.busy = true; d.error = ''; drawSheet();
+    try {
+      if (!d.bio) d.bio = await Face.create(APP);
+      else { const s = await Face.secret(d.bio); if (!S) return; await St.setBio(S, d.bio, s); lastUse = Date.now(); closeSheet(); render(); toast(`${cap(FACE)}: pornit`); return; }
+    } catch (e) { d.error = faceError(e); }
+    d.busy = false; lastUse = Date.now(); if (sheet?.data === d) drawSheet();
+  },
+  'face-off': () => askCurrentPin(`Oprește ${FACE}`, async () => { await St.setBio(S, null); closeSheet(); render(); toast(`${cap(FACE)}: oprit`); }),
+  'face-unlock': async () => {
+    const d = lockUi; if (!d || d.busy) return; d.busy = true; d.error = ''; drawLock();
+    try { const s = await Face.secret(lockEnv.bio); enter(await St.unlock(lockEnv, { face: s })); } catch (e) { if (lockUi !== d) return; d.busy = false; d.value = ''; d.error = faceError(e); drawLock(); }
+  },
   'code-copy': async () => { try { await navigator.clipboard.writeText(sheet.data.code); toast('Cod copiat'); } catch { toast('Nu am putut copia. Scrie-l pe hârtie.'); } },
   'code-ok': async () => {
     const d = sheet.data; if (cleanCode(d.last || '') !== cleanCode(d.code).slice(-4)) { d.error = 'Nu se potrivește. Uită-te la ultimul grup din cod.'; drawSheet(); $('#f-last').focus(); return; }
@@ -813,6 +833,8 @@ async function startOffline() {
 }
 
 /* ───────── pornire ───────── */
+
+Face.available().then((v) => { ui.face = v; if (v && S && ui.view === 'setari' && !sheet) render(); });
 
 (async () => {
   const got = await St.load();
