@@ -4,7 +4,7 @@ import * as Face from './faceid.js';
 import { cleanCode, newRecoveryCode } from './vault.js';
 
 const APP = 'Tally';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const { fmtLei, fmtBp, fmtDate, fmtMonth, cap } = C;
 
 /* ───────── stare ───────── */
@@ -353,7 +353,7 @@ const SHEETS = {
     const f = (k, l) => `<button type="button" class="amount ${d.field === k ? 'on' : ''} ${d.fresh === k ? 'fresh' : ''}" data-act="pay-field" data-k="${k}">${lab ? `<small>${l}</small>` : ''}<span><b class="num ${d[k] ? '' : 'zero'}" style="--c:${prettyRaw(d[k]).length}">${prettyRaw(d[k])}</b> lei</span></button>`;
     const other = d.date !== today && d.date !== yes; const recent = !other && ui.recentDate && ui.recentDate !== today && ui.recentDate !== yes ? ui.recentDate : null;
     const chip = (v, l) => `<button type="button" class="chip" aria-pressed="${d.date === v}" data-act="pay-date" data-v="${v}">${l}</button>`;
-    return `${d.id ? sheetHead('Editează încasarea') : sheetHead('Încasare nouă', account(d.accountId).name)}
+    return `${d.id ? sheetHead('Editează încasarea') : sheetHead('Încasare nouă', `${account(d.accountId).name}, ${fmtMonth(C.monthOf(d.date))}`)}
       ${d.id && accs.length > 1 ? `<div class="chips scroll" role="group" aria-label="Contul">${accs.map((a) => `<button type="button" class="chip" aria-pressed="${a.id === d.accountId}" data-act="pay-account" data-id="${esc(a.id)}">${esc(a.name)}</button>`).join('')}</div>` : ''}
       <div class="amounts ${lab ? 'two' : ''}">${f('amount', 'Încasat')}${lab ? f('lab', 'Laborator') : ''}</div>
       <p class="preview" aria-live="polite">${payText(d)}</p>
@@ -508,6 +508,12 @@ function confirmBackup(b) {
 
 /* ───────── acțiuni ───────── */
 
+// Încasarea nouă intră în luna afișată: azi pentru luna curentă, altfel ultima dată folosită acolo sau capătul lunii
+function defaultDate() {
+  const now = C.monthOf(today); if (ui.month === now) return today;
+  if (ui.recentDate && C.monthOf(ui.recentDate) === ui.month) return ui.recentDate;
+  return ui.month < now ? C.lastDay(ui.month) : C.firstDay(ui.month);
+}
 const payData = () => sheet.data;
 function setAnchor(cur, to, step = 1) { return to === 'now' ? C.monthOf(today) : C.addMonths(cur, Number(to) * step); }
 const group = (key) => C.invoiceGroups(S, ui.month).find((g) => g.key === key);
@@ -529,6 +535,7 @@ function key(k) {
 function updatePay() {
   const d = payData(); const root = $('#sheets .sheet');
   for (const el of root.querySelectorAll('.amount')) { const k = el.dataset.k; el.classList.toggle('on', d.field === k); el.classList.toggle('fresh', d.fresh === k); const b = $('b', el); b.textContent = prettyRaw(d[k]); b.style.setProperty('--c', b.textContent.length); b.classList.toggle('zero', !d[k]); }
+  if (!d.id) $('.sheethead small', root).textContent = `${account(d.accountId).name}, ${fmtMonth(C.monthOf(d.date))}`;
   $('.preview', root).innerHTML = payText(d); $('[data-act=pay-save]', root).disabled = !payOk(d);
 }
 
@@ -557,7 +564,7 @@ async function lockNow() {
   S = null; $('#app').hidden = true; if (sheet) { closeSheet(); $('#sheets').innerHTML = ''; }
   try { const got = await St.load(); if (got.locked) showLock(got.locked); else location.reload(); } finally { ui.locking = false; }
 }
-function enter(state) { S = state; St.clearTries(); lockEnv = null; lockUi = null; lastUse = Date.now(); today = C.todayISO(); ui.month = C.monthOf(today); drawLock(); render(); }
+function enter(state) { S = state; St.clearTries(); lockEnv = null; lockUi = null; lastUse = Date.now(); const was = C.monthOf(today); today = C.todayISO(); if (ui.month === was) ui.month = C.monthOf(today); drawLock(); render(); }
 async function tryUnlock() {
   const d = lockUi; const left = St.waitLeft(); if (left) { d.value = ''; d.error = waitText(left); drawLock(); return; }
   d.busy = true; drawLock();
@@ -603,7 +610,7 @@ const ACT = {
   'sheet-close': () => closeSheet(),
   'confirm-yes': () => sheet.data.run(),
 
-  'pay-new': (e) => { if (account(e.id)) openSheet('pay', { id: null, accountId: e.id, date: today, amount: '', lab: '', patient: '', procedure: '', note: '', field: 'amount', fresh: null }); },
+  'pay-new': (e) => { if (account(e.id)) openSheet('pay', { id: null, accountId: e.id, date: defaultDate(), amount: '', lab: '', patient: '', procedure: '', note: '', field: 'amount', fresh: null }); },
   'pay-edit': (e) => {
     const p = S.payments.find((x) => x.id === e.id); const m = C.monthOf(p.date);
     if (C.isLocked(S, m)) { toast(`${cap(fmtMonth(m))} e blocată`, { label: 'Deblochează', run: () => askUnlock(m) }); return; }
